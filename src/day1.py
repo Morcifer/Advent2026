@@ -19,8 +19,14 @@ def parser(s: list[str]) -> ParsedType:
 
 def do_magic(data: list[ParsedType], largest: bool) -> int:
     counter = Counter(data)
-    sorted_counter = sorted(counter.items(), key=lambda i: i[1], reverse=largest)
-    return sorted_counter[0][0] * sorted_counter[1][0] * sorted_counter[2][0]
+
+    if largest:
+        rule_of_three = counter.most_common(3)
+    else:
+        rule_of_three = counter.most_common()[-3:]
+
+    ids = [key for key, value in rule_of_three]
+    return math.prod(ids)
 
 
 def part_1(is_test: bool) -> int:

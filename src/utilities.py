@@ -19,7 +19,7 @@ def get_data(
     is_test: bool,
 ) -> list[str]:
     file_path = os.path.join(
-        "../data",
+        "..",
         data_folder,
         "test" if is_test else "real",
         f"day{day}.txt",
@@ -37,6 +37,9 @@ def get_data(
             raise AssertionError("Test data has not been put inside the file!")
 
     if AOC_TOKEN is None:
+        # Hello fellow developer.
+        # You can get the right token by looking for the request cookies using the web developer tools.
+        # You might need a "session=" prefix ahead of the value you put here.
         raise ValueError("You need to export the AOC_TOKEN environment variable")
 
     url = f"https://adventofcode.com/{YEAR}/day/{day}/input"
