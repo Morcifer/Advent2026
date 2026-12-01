@@ -19,7 +19,7 @@ def get_data(
     is_test: bool,
 ) -> list[str]:
     file_path = os.path.join(
-        "..",
+        "../data",
         data_folder,
         "test" if is_test else "real",
         f"day{day}.txt",
