@@ -1,4 +1,5 @@
 import logging
+from collections import Counter
 
 from src.utilities import load_data
 
@@ -24,9 +25,7 @@ def do_magic(data: ParsedType) -> int:  # pylint: disable=unused-argument
     for waypoint in data:
         new_index = RAINBOW_INDEXES[waypoint]
 
-        if new_index == current_index:
-            distance += 6
-        elif new_index < current_index:
+        if new_index <= current_index:
             distance += 6 - current_index + new_index
         else:
             distance += new_index - current_index
@@ -42,9 +41,14 @@ def part_1(is_test: bool) -> int:
 
 def part_2(is_test: bool) -> int:
     data = load_data(DAY, parser, "data", is_test=is_test)
-    sorted_data = sorted(
-        data[0],
+
+    counter = Counter(data[0])
+    repeats_distance = 6 * (sum(counter.values()) - len(counter))
+
+    sorted_non_repeats = sorted(
+        list(counter.keys()),
         key=lambda w: (RAINBOW_INDEXES[w] == 0, RAINBOW_INDEXES[w]),
         reverse=True,
     )
-    return do_magic(sorted_data)
+
+    return do_magic(sorted_non_repeats) + repeats_distance
