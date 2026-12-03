@@ -30,26 +30,21 @@ def do_magic(data: list[ParsedType], diagonal_allowed: bool) -> int:  # pylint: 
                 continue
 
             for size in range(1, len(data)):
-                print(f"Handling size {size}")
                 dxs = range(size) if diagonal_allowed else [size]
 
                 for dx in dxs:
                     dy = size - dx
 
-                    if row_index + dx > len(data):
+                    if (row_index + dx, col_index + dy) not in trees:
                         continue
 
-                    if col_index + dy > len(data):
+                    if (row_index + dy, col_index - dx) not in trees:
                         continue
 
-                    other_corners = [
-                        (row_index + dx, col_index + dy),
-                        (row_index + dy, col_index - dx),
-                        (row_index + dx + dy, col_index + dy - dx),
-                    ]
+                    if (row_index + dx + dy, col_index + dy - dx) not in trees:
+                        continue
 
-                    if len(trees.intersection(other_corners)) == 3:
-                        square_counts += 1
+                    square_counts += 1
 
     return square_counts
 
