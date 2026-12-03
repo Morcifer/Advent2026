@@ -9,7 +9,7 @@ from src.day3 import part_1, part_2
         (1, True, 91),
         (1, False, 270),
         (2, True, 196),
-        # (2, False, 821),
+        (2, False, 821),  # Supposedly leaving this uncommented is more likely to force me to optimize it. :)
     ],
 )
 def test_actual(part, is_test, expected_result):

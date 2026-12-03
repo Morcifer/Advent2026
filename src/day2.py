@@ -35,15 +35,15 @@ def do_magic(data: ParsedType) -> int:  # pylint: disable=unused-argument
 
 
 def part_1(is_test: bool) -> int:
-    data = load_data(DAY, parser, "data", is_test=is_test)
-    return do_magic(data[0])
+    data = load_data(DAY, parser, "data", is_test=is_test)[0]
+    return do_magic(data)
 
 
 def part_2(is_test: bool) -> int:
-    data = load_data(DAY, parser, "data", is_test=is_test)
+    data = load_data(DAY, parser, "data", is_test=is_test)[0]
 
-    counter = Counter(data[0])
-    repeats_distance = 6 * (sum(counter.values()) - len(counter))
+    counter = Counter(data)
+    repeats_distance = 6 * (len(data) - len(counter))
 
     sorted_non_repeats = sorted(
         list(counter.keys()),
