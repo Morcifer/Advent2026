@@ -17,16 +17,18 @@ def parser(s: list[str]) -> ParsedType:
 def do_magic_once(data: ParsedType) -> int:
     for size in range(1, len(data) + 1):
         option = ["?"] * size
-        success = True
+        success = True  # Amusingly enough, this setup is faster than one without
 
         for letter_index, letter in enumerate(data):
             if letter == "?":
                 continue
 
-            if option[letter_index % size] == letter:
+            pattern_letter = option[letter_index % size]
+
+            if pattern_letter == letter:
                 continue
 
-            if option[letter_index % size] == "?":
+            if pattern_letter == "?":
                 option[letter_index % size] = letter
                 continue
 
