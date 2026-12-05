@@ -1,4 +1,5 @@
 import logging
+from collections import deque
 from enum import Enum, auto
 
 from src.utilities import load_data
@@ -13,7 +14,7 @@ class Button(Enum):
     APPEND = auto(),
     MULTIPLY = auto(),
     DIVIDE = auto(),
-    REPALCE = auto(),
+    REPLACE = auto(),
     OCT = auto(),
     BACKSPACE = auto(),
 
@@ -35,7 +36,7 @@ def parser(s: list[str]) -> ParsedType:
             buttons.append((Button.DIVIDE, int(button_string[1:])))
         elif "->" in button_string:
             values = button_string.split("->")
-            buttons.append((Button.REPALCE, (int(values[0]), int(values[-1]))))
+            buttons.append((Button.REPLACE, (int(values[0]), int(values[-1]))))
         else:
             buttons.append((Button.APPEND, int(button_string)))
 
@@ -46,44 +47,59 @@ def apply_button(number: int, button: ParsedType) -> int:
     button, digit = button
     match button:
         case Button.APPEND:
-            return number * 10 + digit
+            new_number = number * 10 + digit
         case Button.MULTIPLY:
-            return number * digit
+            new_number = number * digit
         case Button.DIVIDE:
-            return number // digit
-        case Button.REPALCE:
-            return int(str(number).replace(str(digit[0]), str(digit[1])))
+            new_number = number // digit
+        case Button.REPLACE:
+            new_number = int(str(number).replace(str(digit[0]), str(digit[1])))
         case Button.OCT:
-            return int(str(oct(number)[2:]))
+            new_number = int(str(oct(number)[2:]))
         case Button.BACKSPACE:
-            return number // 10
+            new_number = number // 10
+        case _:
+            raise ValueError("You did something wrong.")
+
+    if new_number > 9999:
+        return number
+
+    return new_number
 
 
-def do_magic(data: list[ParsedType]) -> int:  # pylint: disable=unused-argument
+def do_magic(data: list[ParsedType], press_limit: float) -> int:  # pylint: disable=unused-argument
     data = data[0]
 
-    possible_values = set()
-    for possible_button_1 in data:
-        number_1 = apply_button(0, possible_button_1)
-        possible_values.add(number_1)
+    queue = deque()
+    queue.append((0, press_limit))
 
-        for possible_button_2 in data:
-            number_2 = apply_button(number_1, possible_button_2)
-            possible_values.add(number_2)
+    visited = set()
 
-            for possible_button_3 in data:
-                number_3 = apply_button(number_2, possible_button_3)
-                possible_values.add(number_3)
+    while len(queue) > 0:
+        (number, remaining) = queue.popleft()
 
-    # print(possible_values)
+        if (number, remaining) in visited:
+            continue
+
+        visited.add((number, remaining))
+
+        if remaining == 0:
+            continue
+
+        for button in data:
+            new_number = apply_button(number, button)
+            queue.append((new_number, remaining - 1))
+
+    possible_values = set([value for value, remaining in visited])
+
     return sum(possible_values)
 
 
 def part_1(is_test: bool) -> int:
     data = load_data(DAY, parser, "data", is_test=is_test)
-    return do_magic(data)
+    return do_magic(data, 3)
 
 
 def part_2(is_test: bool) -> int:
     data = load_data(DAY, parser, "data", is_test=is_test)
-    return do_magic(data)
+    return do_magic(data, float("inf"))
