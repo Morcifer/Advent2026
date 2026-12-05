@@ -50,7 +50,7 @@ def apply_button(number: int, button: ParsedType) -> int:
         case Button.MULTIPLY:
             return number * digit
         case Button.DIVIDE:
-            return int(number // digit)
+            return number // digit
         case Button.REPALCE:
             return int(str(number).replace(str(digit[0]), str(digit[1])))
         case Button.OCT:
@@ -65,26 +65,17 @@ def do_magic(data: list[ParsedType]) -> int:  # pylint: disable=unused-argument
     possible_values = set()
     for possible_button_1 in data:
         number_1 = apply_button(0, possible_button_1)
-        if number_1 in possible_values:
-            continue
-
         possible_values.add(number_1)
 
         for possible_button_2 in data:
             number_2 = apply_button(number_1, possible_button_2)
-            if number_2 in possible_values:
-                continue
-
             possible_values.add(number_2)
 
             for possible_button_3 in data:
                 number_3 = apply_button(number_2, possible_button_3)
-                if number_3 in possible_values:
-                    continue
-
                 possible_values.add(number_3)
 
-    print(possible_values)
+    # print(possible_values)
     return sum(possible_values)
 
 
