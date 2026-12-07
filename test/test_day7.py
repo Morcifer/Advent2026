@@ -8,8 +8,7 @@ from src.day7 import part_1, part_2
     [
         (1, True, "10185,13797"),
         (1, False, "11800,11207"),
-        # (2, True, "12,22"),
-        # (2, False, "30,52"),
+        (2, False, "11310,17924"),
     ],
 )
 def test_actual(part, is_test, expected_result):
