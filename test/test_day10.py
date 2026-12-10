@@ -9,7 +9,7 @@ from src.day10 import part_1, part_2
         (1, True, 48384),
         (1, False, 45237104640),
         (2, True, 21 * 16 * 34),
-        (2, False, 0),
+        (2, False, 949939200),
     ],
 )
 def test_actual(part, is_test, expected_result):

@@ -2,11 +2,8 @@ import logging
 import math
 from collections import deque
 from enum import Enum, auto
-from unittest import case
+from queue import PriorityQueue
 
-from black.trans import defaultdict
-
-from day9 import Direction
 from src.utilities import load_data
 
 logger = logging.getLogger(__name__)
@@ -69,70 +66,87 @@ def get_value_from_region(region: list[str], coordinates: tuple[int, int]) -> st
     return region[coordinates[0]][coordinates[1]]
 
 
-def find_instructions(region: ParsedType) -> int:
-    robots = {}
-    robot_result = {}
+def find_single_robot_distance(region: ParsedType, robot_coordinates: tuple[int, int]) -> int:
+    queue = deque()  # coordinates, instruction length
+    visited = set()
 
-    for row_index, row in enumerate(region):
-        for column_index, char in enumerate(row):
-            if char == "@":
-                robots[len(robots)] = (row_index, column_index)
-
-    for robot_id, robot_coordinates in robots.items():
-        queue = deque()  # coordinates, instruction length
-        visited = set()
-
-        queue.append((robot_coordinates, 0))
-
-        while len(queue) > 0:
-            robot_coordinates, steps = queue.popleft()
-
-            coordinates_value = get_value_from_region(region, robot_coordinates)
-
-            if coordinates_value is None:
-                raise ValueError("We shouldn't be able to get off the map")
-
-            if robot_coordinates in visited:
-                continue
-
-            if coordinates_value == "S":
-                robot_result[robot_id] = steps
-                break
-
-            visited.add(robot_coordinates)
-
-            if coordinates_value == "#":
-                continue
-
-            # The coordinate_values is "."
-            for neighbour in [direction.get_neighbor((robot_coordinates)) for direction in Direction.get_directions()]:
-                queue.append((neighbour, steps + 1))
-
-    return sum(robot_result.values())
-
-
-def find_other_instructions(region: ParsedType) -> int:
-    print("Solving region")
-    robot_coordinates = []
-
-    for row_index, row in enumerate(region):
-        for column_index, char in enumerate(row):
-            if char == "@":
-                robot_coordinates.append((row_index, column_index))
-
-    queue = deque()  # list[coordinates] ordered by id, instruction length, last direction
-    visited = set()  # tuples of robot coordinates
-
-    queue.append((tuple(robot_coordinates), 0, None))
-
-    max_steps = 0
+    queue.append((robot_coordinates, 0))
 
     while len(queue) > 0:
-        robot_coordinates, steps, last_direction = queue.popleft()
+        robot_coordinates, steps = queue.popleft()
 
-        if steps > max_steps:
-            print(f"Up to {steps} steps now, queue is of length {len(queue)}")
-            max_steps = steps
+        coordinates_value = get_value_from_region(region, robot_coordinates)
+
+        if coordinates_value is None:
+            raise ValueError("We shouldn't be able to get off the map")
+
+        if robot_coordinates in visited:
+            continue
+
+        if coordinates_value == "S":
+            return steps
+
+        visited.add(robot_coordinates)
+
+        if coordinates_value == "#":
+            continue
+
+        # The coordinate_values is "."
+        for neighbour in [direction.get_neighbor((robot_coordinates)) for direction in Direction.get_directions()]:
+            queue.append((neighbour, steps + 1))
+
+    raise ValueError("We should have managed to find shelter by now!")
+
+def find_instructions(region: ParsedType) -> tuple[list[tuple[int, int]], dict[tuple[int, int], int]]:
+    robots: list[tuple[int, int]] = []
+    all_to_shelter: dict[tuple[int, int], int] = {}
+
+    for row_index, row in enumerate(region):
+        for column_index, char in enumerate(row):
+            if char == "@":
+                robots.append((row_index, column_index))
+
+            if char != "#":
+                all_to_shelter[(row_index, column_index)] = -1
+
+    for coordinates in all_to_shelter.keys():
+        all_to_shelter[coordinates] = find_single_robot_distance(region, coordinates)
+
+    return robots, all_to_shelter
+
+
+class Node:
+    def __init__(self, state: tuple[tuple[int, int]], steps: int, heuristic: int):
+        self.state = state  # Current state
+        self.g_score = steps  # Cost from start node to this node
+        self.h_score = heuristic  # Heuristic estimate of cost to goal
+
+    # Compare nodes based on total cost (cost + heuristic)
+    def __lt__(self, other):
+        return self.f_score < other.f_score
+
+    @property
+    def f_score(self):
+        return self.g_score + self.h_score
+
+def find_other_instructions(region: ParsedType) -> int:
+    robot_coordinates, distances_to_shelter = find_instructions(region)
+    queue = PriorityQueue()  # list[coordinates] (ordered by id), instruction length, last direction
+    visited = set()  # tuples of robot coordinates
+    g_score = dict()
+
+    new_node = Node(
+        state=tuple(robot_coordinates),
+        steps=0,
+        heuristic=max(distances_to_shelter[robot] for robot in robot_coordinates)
+    )
+
+    queue.put((new_node.f_score, new_node))
+
+    while queue.qsize() > 0:
+        value, node = queue.get()
+        robot_coordinates = node.state
+        steps = node.g_score
 
         if robot_coordinates in visited:
             continue
@@ -141,12 +155,10 @@ def find_other_instructions(region: ParsedType) -> int:
             return steps
 
         visited.add(robot_coordinates)
+        g_score[robot_coordinates] = steps
 
         # The coordinate_values is "."
         for direction in Direction.get_directions():
-            if direction.opposite() == last_direction:
-                continue
-
             new_robot_coordinates = []
 
             for coordinates in robot_coordinates:
@@ -160,17 +172,31 @@ def find_other_instructions(region: ParsedType) -> int:
             new_robot_coordinates = tuple(new_robot_coordinates)
 
             if new_robot_coordinates != robot_coordinates:
-                queue.append((new_robot_coordinates, steps + 1, direction))
+                new_node = Node(
+                    state=tuple(new_robot_coordinates),
+                    steps=steps + 1,
+                    heuristic=max(distances_to_shelter[robot] for robot in new_robot_coordinates)
+                )
+
+                tentative_g_score = steps + 1
+                if tentative_g_score < g_score.get(new_robot_coordinates, float("inf")):
+                    g_score[new_robot_coordinates] = tentative_g_score
+                    queue.put((new_node.f_score, new_node))
 
     raise ValueError("I didn't manage to find a solution, I'm sad")
 
 
 def do_magic(data: list[ParsedType]) -> int:  # pylint: disable=unused-argument
-    return math.prod(find_instructions(region) for region in data)
+    results = []
+    for region in data:
+        robots, distances_to_shelter = find_instructions(region)
+        results.append(sum(distances_to_shelter[robot] for robot in robots))
+
+    return math.prod(results)
 
 
 def do_other_magic(data: list[ParsedType]) -> int:  # pylint: disable=unused-argument
-    return math.prod(find_other_instructions(region) for region in data)
+    return math.prod([find_other_instructions(region) for region in data])
 
 
 def part_1(is_test: bool) -> int:
