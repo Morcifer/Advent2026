@@ -1,3 +1,4 @@
+import itertools
 import logging
 from dataclasses import dataclass
 
@@ -14,6 +15,7 @@ class Range:
     # The range is including, i.e. [lower_acc, higher_acc], not (lower_acc, higher_acc) or any other variation
     lower_acc: float
     upper_acc: float
+    count: int
 
     def split(self, split: float) -> list[Range]:
         first_lower = self.lower_acc
@@ -22,10 +24,27 @@ class Range:
         second_upper = self.upper_acc
 
         return [
-            Range(first_lower, first_upper),
-            Range(second_lower, second_upper),
+            Range(first_lower, first_upper, self.count),
+            Range(second_lower, second_upper, self.count),
         ]
 
+    @staticmethod
+    def merge_overlapping(ranges: list[Range]) -> list[Range]:
+        cut_points = set()
+
+        for range in ranges:
+            cut_points.add(range.lower_acc)
+            cut_points.add(range.upper_acc + 1)
+
+        cut_points = sorted(cut_points)
+
+        merged = []
+        for start, next_start in itertools.pairwise(cut_points):
+            end = next_start - 1
+            count = sum(r.count for r in ranges if r.lower_acc <= start and end <= r.upper_acc)
+            if count > 0:
+                merged.append(Range(start, end, count))
+        return merged
 
 @dataclass
 class Instruction:
@@ -40,12 +59,12 @@ class Instruction:
 
     def apply_on_range(self, range: Range) -> list[Range]:
         if self.limit is not None and self.limit_is_lower_bound and range.lower_acc <= self.limit < range.upper_acc:
-            range_1 = Range(range.lower_acc, self.limit)
-            range_2 = Range(self.limit + 1, range.upper_acc)
+            range_1 = Range(range.lower_acc, self.limit, range.count)
+            range_2 = Range(self.limit + 1, range.upper_acc, range.count)
             result = [range_1, range_2]
         elif self.limit is not None and not self.limit_is_lower_bound and range.lower_acc < self.limit <= range.upper_acc:
-            range_1 = Range(range.lower_acc, self.limit - 1)
-            range_2 = Range(self.limit, range.upper_acc)
+            range_1 = Range(range.lower_acc, self.limit - 1, range.count)
+            range_2 = Range(self.limit, range.upper_acc, range.count)
             result = [range_1, range_2]
         else:
             result = [range]
@@ -65,6 +84,7 @@ class Instruction:
                 newer_range = Range(
                     min(new_lower_acc, new_higher_acc),
                     max(new_lower_acc, new_higher_acc),
+                    new_range.count,
                 )
 
                 resulter.append(newer_range)
@@ -92,34 +112,29 @@ def parser(s: list[str]) -> ParsedType:
     return Instruction(is_plus, to_add, limit, is_lower_bound, " ".join(s))
 
 
-def do_magic(data: list[ParsedType]) -> int:  # pylint: disable=unused-argument
-    acc = 2026
-    for instruction in data:
-        instruction = instruction[6:]
-        if "if" in instruction:
-            instruction = instruction + " else acc"
-        acc = eval(instruction)
-    return acc
-
-
-def do_other_magic(data: list[ParsedType]) -> int:
-    ranges = [Range(float("-inf"), float("inf"))]
+def apply_instructions(data: list[ParsedType], initial_range: Range) -> list[Range]:
+    ranges = [initial_range]
 
     for instruction_index, instruction in enumerate(data):
-        print(f"I have {len(ranges)} ranges right now, for instruction {instruction_index} out of {len(data)}")
+        # print(f"I have {len(ranges)} ranges right now, for instruction {instruction_index} out of {len(data)}")
         ranges = flatten([instruction.apply_on_range(range) for range in ranges])
+        ranges = Range.merge_overlapping(ranges)
 
-    answer = 0
+    return ranges
 
-    for range in ranges:
-        if range.lower_acc <= 2026 <= range.upper_acc:  # We'll never have more than one 2026 per range
-            answer += 1
 
-    return answer
+def do_magic(data: list[ParsedType]) -> int:  # pylint: disable=unused-argument
+    ranges = apply_instructions(data, initial_range=Range(2026, 2026, 1))
+    return ranges[0].lower_acc
+
+
+def do_other_magic(data: list[ParsedType],) -> int:
+    ranges = apply_instructions(data, initial_range=Range(float("-inf"), float("inf"), 1))
+    return sum(range.count for range in ranges if range.lower_acc <= 2026 <= range.upper_acc)
 
 
 def part_1(is_test: bool) -> int:
-    data = load_data(DAY, None, "data", is_test=is_test)
+    data = load_data(DAY, parser, "data", is_test=is_test)
     return do_magic(data)
 
 
