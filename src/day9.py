@@ -274,13 +274,13 @@ def find_loop_length(data: list[ParsedType], starting_point: Coordinates) -> int
 
     max_length = len(data) * len(data[0])
 
-    # Leave the start through one of its two openings; the loop is a cycle, so which one doesn't matter.
+    # Leave through one of the directions.
     heading = start_tile.get_directions()[0]
     current = heading.get_neighbor(starting_point)
     length = 1
 
     while current != starting_point:
-        if length > max_length:  # can't be a simple loop, and this guarantees termination
+        if length > max_length:  # How this?
             return 0
 
         tile = get_value_from_map(data, current)
@@ -288,13 +288,13 @@ def find_loop_length(data: list[ParsedType], starting_point: Coordinates) -> int
             return 0
 
         heading = tile.get_new_direction(heading)
-        if heading is None:  # the previous pipe points here, but this one doesn't connect back
+        if heading is None:  # The previous pipe points here, but it can't connect to it
             return 0
 
         current = heading.get_neighbor(current)
         length += 1
 
-    # We're back at the start; make sure it actually accepts the pipe we arrived through.
+    # We're right back where we started, I think I know this tree. Or _do_ I?
     if start_tile.get_new_direction(heading) is None:
         return 0
 
@@ -302,7 +302,6 @@ def find_loop_length(data: list[ParsedType], starting_point: Coordinates) -> int
 
 
 def do_magic(data: list[ParsedType], do_extra_magic: bool) -> int:  # pylint: disable=unused-argument
-    # draw_map(data)
     size = len(data)
 
     options = dict()
@@ -339,8 +338,6 @@ def do_magic(data: list[ParsedType], do_extra_magic: bool) -> int:  # pylint: di
             update_options(coordinates, data, options, tile, to_explore)
 
     while len(to_explore) > 0 and any(len(options[c]) == 1 for c in to_explore):
-        # draw_map(data)
-
         coordinates = to_explore.popleft()
         these_options = options[coordinates]
 
@@ -351,8 +348,6 @@ def do_magic(data: list[ParsedType], do_extra_magic: bool) -> int:  # pylint: di
         else:
             to_explore.append(coordinates)
 
-    # draw_map(data)
-
     if not do_extra_magic:
         return get_map_time(data)
 
@@ -360,33 +355,37 @@ def do_magic(data: list[ParsedType], do_extra_magic: bool) -> int:  # pylint: di
 
     options = {key: value for key, value in options.items() if data[key[0]][key[1]] == TileType.DAMAGED }
 
-    failed = set()
+    to_try_out = deque(options.keys())
 
-    while len(options) > 0:
-        subset = [(key, value) for key, value in options.items() if key not in failed]
-        if len(subset) == 0:
-            print(f"What the fuck do I do now? I have {len(options)} options but they're all in len {len(failed)} failed: {failed}")
-            break
+    while len(to_try_out) > 0:
 
-        best_point, best_point_options = min(
-            subset,
-            key=lambda x: len(x[1]),
-        )
-        for chosen_option in best_point_options:
-            # print(f"Guessing {chosen_option} for {best_point}")
+        while any(len(value) == 1 for key, value in options.items()):
+            coordinates = next(key for key, value in options.items() if len(value) == 1)
+
+            these_options = options[coordinates]
+            new_tile = these_options[0]
+            data[coordinates[0]][coordinates[1]] = new_tile
+            update_options(coordinates, data, options, new_tile, to_explore)
+            options.pop(coordinates)
+
+        to_try_now = to_try_out.popleft()
+
+        if data[to_try_now[0]][to_try_now[1]] != TileType.DAMAGED:
+            continue
+
+        to_try_now_options = options[to_try_now]
+
+        for chosen_option in to_try_now_options:
             data_copy = deepcopy(data)
-            data_copy[best_point[0]][best_point[1]] = chosen_option
-            # draw_map(data_copy)
+            data_copy[to_try_now[0]][to_try_now[1]] = chosen_option
 
-            updated_points = [best_point]
+            updated_points = [to_try_now]
 
             to_explore_copy = deque()
             options_copy = deepcopy(options)
-            update_options(best_point, data_copy, options_copy, chosen_option, to_explore_copy)  # Should update below and to right!
+            update_options(to_try_now, data_copy, options_copy, chosen_option, to_explore_copy)  # Should update below and to right!
 
             while len(to_explore_copy) > 0 and any(len(options_copy.get(c, [])) == 1 for c in to_explore_copy):
-                # draw_map(data_copy)
-
                 coordinates = to_explore_copy.popleft()
                 these_options = options_copy[coordinates]
 
@@ -398,33 +397,28 @@ def do_magic(data: list[ParsedType], do_extra_magic: bool) -> int:  # pylint: di
                 else:
                     to_explore_copy.append(coordinates)
 
+            loop_size = find_loop_length(data_copy, (0, 0))
+
+            if loop_size == giant_loop_size:
+                print("VICTORY!")
+                return get_map_time(data_copy)
+
             if any(0 < find_loop_length(data_copy, updated_point) < giant_loop_size for updated_point in updated_points):
                 # Bad option, kill.
-                # print("Guess killed")
-                continue
-
-            if any(len(value) == 0 for key, value in options_copy.items()):
+                options[to_try_now].remove(chosen_option)
+            elif any(len(value) == 0 for key, value in options_copy.items()):
                 # Bad option, kill.
-                # print("Guess killed")
-                continue
-
-            if find_loop_length(data_copy, best_point) == giant_loop_size:
-                print("VICTORY!")
-                data = data_copy
-                return get_map_time(data)
-
-            # Good option, keep
-            # failed = set()
-            data = data_copy
-            options = {key: value for key, value in options_copy.items() if data[key[0]][key[1]] == TileType.DAMAGED }
-            print(f"Success for {best_point}, only {len(options)} left!!")
-            break
-
+                options[to_try_now].remove(chosen_option)
         else:  # LOVE THIS!
-            # print(f"FAILED with {best_point}")
-            failed.add(best_point)
+            to_try_out.append(to_try_now)
 
-    return -1
+    loop_size = find_loop_length(data, (0, 0))
+
+    if loop_size == giant_loop_size:
+        print("VICTORY?")
+        return get_map_time(data)
+
+    return get_map_time(data)
 
 
 def part_1(is_test: bool) -> int:
