@@ -193,13 +193,12 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
         room_name: str,
         expansion: int,
     ) -> int:
-        # TODO: we might actually be able to get rid of mundane_distances by calculating the termination exit on 0.
-        if expansion == 1:
+        # TODO: we might actually be able to get rid of mundane_distances by calculating the termination exit on 1.
+        if expansion == 0:
             return shortest_paths_mundane[room_name][from_direction][to_direction]
 
         this_room = room_by_id[room_name]
 
-        # TODO: I might need to define an "exit" area and allow going into indices -1 and size...
         all_vertices = []  # (row, column, side of room)
 
         for row_index in range(size):
@@ -271,9 +270,9 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
                     distances[v] = alternative_distance
                     heapq.heappush(heap, (alternative_distance, v))
 
-        return float("inf")
+        return float("inf")  # I'm stuck!
 
-    return calculate_distance(Direction.WEST, Direction.EAST, "T", 10)
+    return calculate_distance(Direction.WEST, Direction.EAST, "T", 9)
 
 
 def part_1(is_test: bool) -> int:
