@@ -1,7 +1,8 @@
+import heapq
 import logging
 from collections import defaultdict
 from dataclasses import dataclass
-from enum import auto, Enum
+from enum import auto, IntEnum
 from functools import lru_cache
 
 from src.utilities import load_data
@@ -14,7 +15,7 @@ DAY = 12
 ParsedType = str | list[str]
 
 
-class Direction(Enum):
+class Direction(IntEnum):
     WEST = auto()
     NORTH = auto()
     EAST = auto()
@@ -209,9 +210,7 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
         all_entrances = room_by_id[room_name].entrances(from_direction)
         all_exits = room_by_id[room_name].exits(to_direction)
 
-        all_entrance_to_exit_distances = []
-
-        queue = set(all_vertices)  # There's no point in an actual queue
+        heap = []
 
         distances = {
             vertex: float("inf")
@@ -220,16 +219,18 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
 
         for entrance in all_entrances:
             distances[entrance] = 0
+            heapq.heappush(heap, (0, entrance))
 
-        while len(queue) > 0:
-            u = min(queue, key=lambda x: distances[x])
+        while len(heap) > 0:
+            distance, u = heapq.heappop(heap)
+
+            if distance > distances[u]:  # This is longer than we had before
+                continue
 
             if u in all_exits:
-                return distances[u]
+                return distance
 
             u_room_name = this_room.recursive[u[0]][u[1]]
-
-            queue.remove(u)
 
             for move_direction in Direction.all_directions():
                 # Say I want to go east.
@@ -254,17 +255,23 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
                         move_direction,
                     )
 
-                    alternative_distance = distances[u] + calculate_distance(
+                    cross_room_distance = calculate_distance(
                         u[2],  # Side where I was
                         v[2],  # Side that I'm going
                         u_room_name,
                         expansion - 1,
-                    )  # Might be infinity if it's inaccessible
+                    )
+
+                    if cross_room_distance == float("inf"):
+                        continue  # The room is inaccessible
+
+                    alternative_distance = distances[u] + cross_room_distance
 
                 if alternative_distance < distances[v]:
                     distances[v] = alternative_distance
+                    heapq.heappush(heap, (alternative_distance, v))
 
-        raise ValueError("Why am I here?")
+        return float("inf")
 
     return calculate_distance(Direction.WEST, Direction.EAST, "T", 10)
 
