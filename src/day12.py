@@ -43,6 +43,16 @@ class Direction(Enum):
             cls.SOUTH,
         ]
 
+    def opposite(self) -> Direction:
+        match self:
+            case Direction.WEST:
+                return Direction.EAST
+            case Direction.EAST:
+                return Direction.WEST
+            case Direction.NORTH:
+                return Direction.SOUTH
+            case Direction.SOUTH:
+                return Direction.NORTH
 
 @dataclass
 class Room:
@@ -53,6 +63,45 @@ class Room:
     @property
     def size(self) -> int:
         return len(self.mundane)
+
+    def north_entrance_points(self):
+        return [(0, c) for c in range(self.size)]
+
+    def south_entrance_points(self):
+        return [(self.size - 1, c) for c in range(self.size)]
+
+    def west_entrance_points(self):
+        return [(c, 0) for c in range(self.size)]
+
+    def east_entrance_points(self):
+        return [(c, self.size - 1) for c in range(self.size)]
+
+    def entrances(self, direction: Direction) -> list[tuple[int, int, Direction]]:
+        match direction:
+            case Direction.WEST:
+                entrances = self.west_entrance_points()
+            case Direction.NORTH:
+                entrances = self.north_entrance_points()
+            case Direction.SOUTH:
+                entrances = self.south_entrance_points()
+            case Direction.EAST:
+                entrances = self.east_entrance_points()
+
+        return [(row, column, direction) for row, column in entrances]
+
+    def exits(self, direction: Direction) -> list[tuple[int, int, Direction]]:
+        match direction:
+            case Direction.WEST:
+                exits = self.west_entrance_points()
+            case Direction.NORTH:
+                exits = self.north_entrance_points()
+            case Direction.SOUTH:
+                exits = self.south_entrance_points()
+            case Direction.EAST:
+                exits = self.east_entrance_points()
+
+        return [(row, column, direction.opposite()) for row, column in exits]
+
 
     def mundane_distances(self) -> dict[Direction, dict[Direction, int]]:
         all_locations = []
@@ -116,6 +165,13 @@ def meta_parser(s: list[ParsedType]) -> Room:
 
 def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
     # First let's figure out the distance from-to all entrances/exists in each room
+    size = rooms[0].size
+
+    room_by_id = {
+        room.name: room
+        for room in rooms
+    }
+
     shortest_paths_mundane = {
         room.name: room.mundane_distances()
         for room in rooms
@@ -123,17 +179,76 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
 
     @lru_cache
     def calculate_distance(
-        starting_point: tuple[int, int, Direction],
-        ending_point: tuple[int, int, Direction],
+        from_direction: Direction,
+        to_direction: Direction,
+        room_name: str,
         expansion: int,
     ) -> int:
-        if expansion == 0:  # Is that going to need to be 0? Who knows.
-            return 1
+        if expansion == 1:  # Is that going to need to be 0? Who knows.
+            return shortest_paths_mundane[room_name][from_direction][to_direction]
 
-        # Don't forget to for loop over every entrance from a direction
-        return -1
+        # TODO: I might need to define an "exit" area and allow going into indices -1 and size...
+        all_vertices = []  # (row, column, how did I enter)
 
-    return -1
+        for row_index in range(size):
+            for column_index in range(size):
+                for direction in Direction.all_directions():
+                    all_vertices.append((row_index, column_index, direction))
+
+        # let dist be a |V| × |V| array of minimum distances initialized to ∞ (infinity)
+        # for each vertex v do
+        #    dist[v][v] = 0
+        distances = {
+            from_vertex: {
+                to_vertex: float("inf") if from_vertex != to_vertex else 0
+                for to_vertex in all_vertices
+            }
+            for from_vertex in all_vertices
+        }
+
+        # for each edge (u, v) do
+        #     dist[u][v] = w(u, v)  // The weight of the edge (u, v)
+        for vertex in all_vertices:
+            room_i_am_in = room_by_id[room_by_id[room_name].recursive[vertex[0]][vertex[1]]]
+
+            for neighbour_delta in [(0, 1), (0, -1), (1, 0), (-1, 0)]:
+                for neighbour_direction in Direction.all_directions():
+                    neighbour = (
+                        vertex[0] + neighbour_delta[0],
+                        vertex[1] + neighbour_delta[1],
+                        neighbour_direction,
+                    )
+
+                    if neighbour[0] < 0 or neighbour[0] >= size or neighbour[1] < 0 or neighbour[1] >= size:
+                        continue
+
+                    room_i_am_entering = room_by_id[room_name].recursive[neighbour[0]][neighbour[1]]
+                    distance_to_enter_room = calculate_distance(
+                        from_direction=vertex[2],
+                        to_direction=neighbour_direction.opposite(),
+                        room_name=room_i_am_in.name,
+                        expansion=expansion - 1,
+                    )
+
+                    distances[vertex][neighbour] = distance_to_enter_room
+
+
+        for k in all_vertices:
+            for i in all_vertices:
+                for j in all_vertices:
+                    if distances[i][j] > distances[i][k] + distances[k][j]:
+                        distances[i][j] = distances[i][k] + distances[k][j]
+
+        all_entrances = room_by_id[room_name].entrances(from_direction)
+        all_exits = room_by_id[room_name].exits(to_direction)
+
+        return min(
+            distances[entrance][exit]
+            for entrance in all_entrances
+            for exit in all_exits
+        )
+
+    return calculate_distance(Direction.WEST, Direction.EAST, "T", 1)
 
 
 def part_1(is_test: bool) -> int:
