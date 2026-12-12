@@ -1,6 +1,6 @@
 import logging
 from enum import Enum, auto
-from functools import lru_cache
+from functools import cache
 
 import z3
 
@@ -38,7 +38,7 @@ def parser(s: list[str]) -> ParsedType:
 def do_magic(data: list[ParsedType], target: str) -> str:  # pylint: disable=unused-argument
     references = {r[0]: r[1:] for r in data}
 
-    @lru_cache
+    @cache
     def find_location(location: str) -> Coordinate:
         reference = references[location]
         match reference[0]:

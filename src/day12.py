@@ -3,7 +3,7 @@ import logging
 from collections import defaultdict
 from dataclasses import dataclass
 from enum import auto, IntEnum
-from functools import lru_cache
+from functools import cache
 
 from src.utilities import load_data
 
@@ -186,7 +186,7 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
         for room in rooms
     }
 
-    @lru_cache
+    @cache
     def calculate_distance(
         from_direction: Direction,
         to_direction: Direction,
