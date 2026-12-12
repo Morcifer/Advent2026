@@ -211,59 +211,60 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
 
         all_entrance_to_exit_distances = []
 
+        queue = set(all_vertices)  # There's no point in an actual queue
+
+        distances = {
+            vertex: float("inf")
+            for vertex in all_vertices
+        }
+
         for entrance in all_entrances:
-            queue = set(all_vertices)  # There's no point in an actual queue
-
-            distances = {
-                vertex: float("inf")
-                for vertex in all_vertices
-            }
-
             distances[entrance] = 0
 
-            while len(queue) > 0:
-                u = min(queue, key=lambda x: distances[x])
-                u_room_name = this_room.recursive[u[0]][u[1]]
+        while len(queue) > 0:
+            u = min(queue, key=lambda x: distances[x])
 
-                queue.remove(u)
+            if u in all_exits:
+                return distances[u]
 
-                for move_direction in Direction.all_directions():
-                    # Say I want to go east.
-                    # If I'm in any room side other than the east side, I go to the east side of the same room.
-                    # Only if I'm in the east side do I go to the neighbour in the east, ending on the west side.
-                    if move_direction == u[2]:
-                        neighbour_delta = move_direction.delta()
-                        v = (
-                            u[0] + neighbour_delta[0],
-                            u[1] + neighbour_delta[1],
-                            move_direction.opposite(),
-                        )
+            u_room_name = this_room.recursive[u[0]][u[1]]
 
-                        if v[0] < 0 or v[0] >= size or v[1] < 0 or v[1] >= size:
-                            continue
+            queue.remove(u)
 
-                        alternative_distance = distances[u] + 1
-                    else:
-                        v = (
-                            u[0],
-                            u[1],
-                            move_direction,
-                        )
+            for move_direction in Direction.all_directions():
+                # Say I want to go east.
+                # If I'm in any room side other than the east side, I go to the east side of the same room.
+                # Only if I'm in the east side do I go to the neighbour in the east, ending on the west side.
+                if move_direction == u[2]:
+                    neighbour_delta = move_direction.delta()
+                    v = (
+                        u[0] + neighbour_delta[0],
+                        u[1] + neighbour_delta[1],
+                        move_direction.opposite(),
+                    )
 
-                        alternative_distance = distances[u] + calculate_distance(
-                            u[2],  # Side where I was
-                            v[2],  # Side that I'm going
-                            u_room_name,
-                            expansion - 1,
-                        )  # Might be infinity if it's inaccessible
+                    if v[0] < 0 or v[0] >= size or v[1] < 0 or v[1] >= size:
+                        continue
 
-                    if alternative_distance < distances[v]:
-                        distances[v] = alternative_distance
+                    alternative_distance = distances[u] + 1
+                else:
+                    v = (
+                        u[0],
+                        u[1],
+                        move_direction,
+                    )
 
-            for exit in all_exits:
-                all_entrance_to_exit_distances.append(distances[exit])
+                    alternative_distance = distances[u] + calculate_distance(
+                        u[2],  # Side where I was
+                        v[2],  # Side that I'm going
+                        u_room_name,
+                        expansion - 1,
+                    )  # Might be infinity if it's inaccessible
 
-        return min(all_entrance_to_exit_distances)
+                if alternative_distance < distances[v]:
+                    distances[v] = alternative_distance
+
+        raise ValueError("Why am I here?")
 
     return calculate_distance(Direction.WEST, Direction.EAST, "T", 10)
 
