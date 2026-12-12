@@ -104,6 +104,8 @@ class Room:
 
 
     def mundane_distances(self) -> dict[Direction, dict[Direction, int]]:
+        result = defaultdict(defaultdict)
+
         all_locations = []
 
         for row_index, row in enumerate(self.mundane):
@@ -111,40 +113,35 @@ class Room:
                 if cell == ".":
                     all_locations.append((row_index, column_index))
 
-        distances = {
-            from_location: {
-                to_location: float("inf") if to_location != from_location else 0
+        for source_direction in Direction.all_directions():
+            source_location = source_direction.room_entrance(self)
+
+            # Now we Dijkstra
+            queue = set(all_locations)  # There's no point in an actual queue
+
+            distances = {
+                to_location: float("inf")
                 for to_location in all_locations
             }
-            for from_location in all_locations
-        }
 
-        for location in all_locations:
-            for neighbour_delta in [(0, 1), (0, -1), (1, 0), (-1, 0)]:
-                neighbour = (location[0] + neighbour_delta[0], location[1] + neighbour_delta[1])
+            distances[source_location] = 0
 
-                if 0 <= neighbour[0] < self.size and 0 <= neighbour[1] < self.size:
-                    if self.mundane[neighbour[0]][neighbour[1]] == ".":
-                        distances[location][neighbour] = 1
-                        distances[neighbour][location] = 1
+            while len(queue) > 0:
+                u = min(queue, key=lambda x: distances[x])
+                queue.remove(u)
 
-        for k in all_locations:
-            for i in all_locations:
-                for j in all_locations:
-                    if distances[i][j] > distances[i][k] + distances[k][j]:
-                        distances[i][j] = distances[i][k] + distances[k][j]
+                for neighbour_delta in [(0, 1), (0, -1), (1, 0), (-1, 0)]:
+                    v = (u[0] + neighbour_delta[0], u[1] + neighbour_delta[1])
 
-        result = defaultdict(dict)
+                    if 0 <= v[0] < self.size and 0 <= v[1] < self.size:
+                        if self.mundane[v[0]][v[1]] == ".":
+                            alternative_distance = distances[u] + 1
+                            if alternative_distance < distances[v]:
+                                distances[v] = alternative_distance
 
-        for from_direction in Direction.all_directions():
-            from_location = from_direction.room_entrance(self)
-
-            for to_direction in Direction.all_directions():
-                to_location = to_direction.room_entrance(self)
-
-                distance = distances[from_location][to_location]
-                result[from_direction][to_direction] = distance
-                result[to_direction][from_direction] = distance
+            for target_direction in Direction.all_directions():
+                target_location = target_direction.room_entrance(self)
+                result[source_direction][target_direction] = distances[target_location]
 
         return result
 
