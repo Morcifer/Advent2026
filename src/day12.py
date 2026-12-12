@@ -111,7 +111,7 @@ class Room:
             case Direction.EAST:
                 exits = self.east_entrance_points()
 
-        return [(row, column, direction.opposite()) for row, column in exits]
+        return [(row, column, direction) for row, column in exits]
 
 
     def mundane_distances(self) -> dict[Direction, dict[Direction, int]]:
@@ -250,7 +250,7 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
                             move_direction,
                         )
 
-                        alternative_distance = calculate_distance(
+                        alternative_distance = distances[u] + calculate_distance(
                             u[2],  # Side where I was
                             v[2],  # Side that I'm going
                             u_room_name,
@@ -265,7 +265,7 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
 
         return min(all_entrance_to_exit_distances)
 
-    return calculate_distance(Direction.WEST, Direction.EAST, "T", 2)  # a level 2 expansion should be length 40
+    return calculate_distance(Direction.WEST, Direction.EAST, "T", 10)
 
 
 def part_1(is_test: bool) -> int:
