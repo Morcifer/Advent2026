@@ -54,6 +54,17 @@ class Direction(Enum):
             case Direction.SOUTH:
                 return Direction.NORTH
 
+    def delta(self) -> tuple[int, int]:
+        match self:
+            case Direction.WEST:
+                return 0, -1
+            case Direction.NORTH:
+                return -1, 0
+            case Direction.SOUTH:
+                return 1, 0
+            case Direction.EAST:
+                return 0, 1
+
 @dataclass
 class Room:
     name: str
@@ -181,71 +192,80 @@ def do_magic(rooms: list[Room]) -> int:  # pylint: disable=unused-argument
         room_name: str,
         expansion: int,
     ) -> int:
-        if expansion == 1:  # Is that going to need to be 0? Who knows.
+        # TODO: we might actually be able to get rid of mundane_distances by calculating the termination exit on 0.
+        if expansion == 1:
             return shortest_paths_mundane[room_name][from_direction][to_direction]
 
+        this_room = room_by_id[room_name]
+
         # TODO: I might need to define an "exit" area and allow going into indices -1 and size...
-        all_vertices = []  # (row, column, how did I enter)
+        all_vertices = []  # (row, column, side of room)
 
         for row_index in range(size):
             for column_index in range(size):
                 for direction in Direction.all_directions():
                     all_vertices.append((row_index, column_index, direction))
 
-        # let dist be a |V| × |V| array of minimum distances initialized to ∞ (infinity)
-        # for each vertex v do
-        #    dist[v][v] = 0
-        distances = {
-            from_vertex: {
-                to_vertex: float("inf") if from_vertex != to_vertex else 0
-                for to_vertex in all_vertices
-            }
-            for from_vertex in all_vertices
-        }
-
-        # for each edge (u, v) do
-        #     dist[u][v] = w(u, v)  // The weight of the edge (u, v)
-        for vertex in all_vertices:
-            room_i_am_in = room_by_id[room_by_id[room_name].recursive[vertex[0]][vertex[1]]]
-
-            for neighbour_delta in [(0, 1), (0, -1), (1, 0), (-1, 0)]:
-                for neighbour_direction in Direction.all_directions():
-                    neighbour = (
-                        vertex[0] + neighbour_delta[0],
-                        vertex[1] + neighbour_delta[1],
-                        neighbour_direction,
-                    )
-
-                    if neighbour[0] < 0 or neighbour[0] >= size or neighbour[1] < 0 or neighbour[1] >= size:
-                        continue
-
-                    room_i_am_entering = room_by_id[room_name].recursive[neighbour[0]][neighbour[1]]
-                    distance_to_enter_room = calculate_distance(
-                        from_direction=vertex[2],
-                        to_direction=neighbour_direction.opposite(),
-                        room_name=room_i_am_in.name,
-                        expansion=expansion - 1,
-                    )
-
-                    distances[vertex][neighbour] = distance_to_enter_room
-
-
-        for k in all_vertices:
-            for i in all_vertices:
-                for j in all_vertices:
-                    if distances[i][j] > distances[i][k] + distances[k][j]:
-                        distances[i][j] = distances[i][k] + distances[k][j]
-
         all_entrances = room_by_id[room_name].entrances(from_direction)
         all_exits = room_by_id[room_name].exits(to_direction)
 
-        return min(
-            distances[entrance][exit]
-            for entrance in all_entrances
-            for exit in all_exits
-        )
+        all_entrance_to_exit_distances = []
 
-    return calculate_distance(Direction.WEST, Direction.EAST, "T", 1)
+        for entrance in all_entrances:
+            queue = set(all_vertices)  # There's no point in an actual queue
+
+            distances = {
+                vertex: float("inf")
+                for vertex in all_vertices
+            }
+
+            distances[entrance] = 0
+
+            while len(queue) > 0:
+                u = min(queue, key=lambda x: distances[x])
+                u_room_name = this_room.recursive[u[0]][u[1]]
+
+                queue.remove(u)
+
+                for move_direction in Direction.all_directions():
+                    # Say I want to go east.
+                    # If I'm in any room side other than the east side, I go to the east side of the same room.
+                    # Only if I'm in the east side do I go to the neighbour in the east, ending on the west side.
+                    if move_direction == u[2]:
+                        neighbour_delta = move_direction.delta()
+                        v = (
+                            u[0] + neighbour_delta[0],
+                            u[1] + neighbour_delta[1],
+                            move_direction.opposite(),
+                        )
+
+                        if v[0] < 0 or v[0] >= size or v[1] < 0 or v[1] >= size:
+                            continue
+
+                        alternative_distance = distances[u] + 1
+                    else:
+                        v = (
+                            u[0],
+                            u[1],
+                            move_direction,
+                        )
+
+                        alternative_distance = calculate_distance(
+                            u[2],  # Side where I was
+                            v[2],  # Side that I'm going
+                            u_room_name,
+                            expansion - 1,
+                        )  # Might be infinity if it's inaccessible
+
+                    if alternative_distance < distances[v]:
+                        distances[v] = alternative_distance
+
+            for exit in all_exits:
+                all_entrance_to_exit_distances.append(distances[exit])
+
+        return min(all_entrance_to_exit_distances)
+
+    return calculate_distance(Direction.WEST, Direction.EAST, "T", 2)  # a level 2 expansion should be length 40
 
 
 def part_1(is_test: bool) -> int:
